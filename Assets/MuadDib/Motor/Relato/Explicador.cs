@@ -88,6 +88,8 @@ namespace MuadDib.Motor.Relato
                     return fecha + "  Su jornada baja a " + h.B + " horas, con el mismo sueldo";
                 case TipoHito.SueldoAdecuado:
                     return fecha + "  Su sueldo sube a " + Pesos(h.B) + " para respetar el mínimo";
+                case TipoHito.SueldoReajustado:
+                    return fecha + "  Reajuste anual por inflación: su sueldo pasa a " + Pesos(h.B);
                 case TipoHito.ContratoRenovado:
                     return fecha + "  Le renuevan el plazo fijo hasta el " + Dia(new Fecha((int)(h.B / 10000), (int)(h.B / 100 % 100), (int)(h.B % 100)));
                 case TipoHito.ContratoTransformado:
@@ -215,9 +217,12 @@ namespace MuadDib.Motor.Relato
             {
                 long anios = Despido.AniosComputables(d.MesesServicio);
                 long pagados = Despido.SinTopeOnceAnios(d) ? anios : Despido.TopeN(11, anios);
+                bool sobreLaLey = f.Hechos.IasDeclarada > Despido.IasQueCorresponde(d);
+                if (sobreLaLey) pagados = anios;
                 lineas.Add("Indemnización por años de servicio (art. 163): " + Pesos(f.Hechos.IasDeclarada) + ".");
                 lineas.Add("   " + pagados + (pagados == 1 ? " año" : " años") + " × " + Pesos(Despido.BaseCalculo(d)) + " de remuneración mensual.");
                 if (d.MesesServicio % 12 > 6) lineas.Add("   La fracción de más de seis meses cuenta como un año.");
+                if (sobreLaLey) lineas.Add("   La ley vigente pagaría solo 11 años; este escenario elimina ese tope.");
                 if (pagados < anios) lineas.Add("   Tenía " + anios + " años computables, pero el máximo es de 330 días de remuneración: 11 años.");
                 if (Despido.BaseCalculo(d) < d.Remuneracion)
                     lineas.Add("   Su remuneración era de " + Pesos(d.Remuneracion) + ", pero la base tiene un tope de 90 UF (art. 172).");

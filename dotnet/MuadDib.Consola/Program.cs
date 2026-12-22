@@ -26,6 +26,7 @@ namespace MuadDib.Consola
             int persona = -1;
             int semillas = 0;
             string parametro = null;
+            string reforma = CatalogoEscenarios.Jornada36;
             long[] valores = null;
             for (int i = 0; i < args.Length; i++)
             {
@@ -46,21 +47,25 @@ namespace MuadDib.Consola
                         valores = Array.ConvertAll(partes[1].Split(','), v => long.Parse(v, Chile));
                         break;
                     }
+                    case "--reforma": reforma = args[++i]; break;
                     case "--persona": persona = int.Parse(args[++i], Chile); break;
                     case "--paquetes": ListarPaquetes(); return 0;
                     default:
                         Console.WriteLine("Uso: [--semilla N] [--dias N] [--escenario " + string.Join("|", CatalogoEscenarios.Nombres) +
-                                          "|ambos] [--mapa PLANO.txt] [--persona N] [--semillas N] [--parametro Nombre=v1,v2,…] [--registro CARPETA] [--paquetes]");
+                                          "|ambos] [--reforma NOMBRE|todas] [--mapa PLANO.txt] [--persona N] [--semillas N] [--parametro Nombre=v1,v2,…] [--registro CARPETA] [--paquetes]");
                         return args[i] == "--ayuda" ? 0 : 1;
                 }
             }
 
-            if (semillas > 0 || (valores != null && valores.Length > 1))
+            if (semillas > 0 || reforma == "todas" || (valores != null && valores.Length > 1))
             {
-                Robustez(semilla, semillas > 0 ? semillas : 1, dias, plano, parametro, valores);
+                for (int k = 1; k < CatalogoEscenarios.Nombres.Length; k++)
+                    if (reforma == "todas" || reforma == CatalogoEscenarios.Nombres[k])
+                        Robustez(CatalogoEscenarios.Nombres[k], semilla, semillas > 0 ? semillas : 1, dias, plano, parametro, valores);
                 return 0;
             }
-            var nombres = escenario == "ambos" ? CatalogoEscenarios.Nombres : new[] { escenario };
+            // «ambos»: la ley vigente y la reforma elegida, con la misma semilla.
+            var nombres = escenario == "ambos" ? new[] { CatalogoEscenarios.Base, reforma } : new[] { escenario };
             var corridas = new List<Simulacion>();
             foreach (string nombre in nombres)
             {
@@ -124,12 +129,14 @@ namespace MuadDib.Consola
         /// Repite la comparación con varias semillas (y, si se pide, con varios valores de un
         /// supuesto) para separar el efecto de la regla del ruido de una corrida.
         /// </summary>
-        private static void Robustez(ulong semilla, int semillas, int dias, Plano plano, string parametro, long[] valores)
+        private static void Robustez(string reforma, ulong semilla, int semillas, int dias, Plano plano, string parametro, long[] valores)
         {
             if (valores == null) valores = new long[] { -1 };
             string[] nombres = { "Nivel de precios", "Producción", "Consumo real", "Horas trabajadas", "Empleo promedio",
-                "Consumo real, quintil 1", "Consumo real, quintil 5", "Consumo real, sin contrato", "Consumo real, dueños", "Ingreso nominal" };
-            Console.WriteLine("=== Robustez: " + CatalogoEscenarios.Nombres[1] + " frente a " + CatalogoEscenarios.Nombres[0] + " · " + semillas +
+                "Consumo real, quintil 1", "Consumo real, quintil 5", "Consumo real, sin contrato", "Consumo real, dueños", "Ingreso nominal",
+                "Indemnizaciones", "Desigualdad (Gini)" };
+            string[] par2 = { CatalogoEscenarios.Base, reforma };
+            Console.WriteLine("=== " + CatalogoEscenarios.Titulo(reforma) + " frente a la ley vigente · " + semillas +
                               " semillas desde " + semilla.ToString(Chile) + " · " + dias + " días ===");
             Console.WriteLine("Variación porcentual: promedio [mínimo … máximo] entre semillas.");
             foreach (long valor in valores)
@@ -141,7 +148,7 @@ namespace MuadDib.Consola
                     var par = new Simulacion[2];
                     for (int k = 0; k < 2; k++)
                     {
-                        par[k] = Corrida.Crear(CatalogoEscenarios.PorNombre(CatalogoEscenarios.Nombres[k], plano), semilla + (ulong)n);
+                        par[k] = Corrida.Crear(CatalogoEscenarios.PorNombre(par2[k], plano), semilla + (ulong)n);
                         if (parametro != null) par[k].Intervenir(parametro, valor);
                         par[k].Avanzar(dias);
                     }
@@ -156,6 +163,8 @@ namespace MuadDib.Consola
                     series[7].Add(informe.Grupos[Impacto.Quintiles + 2].VariacionConsumoPorMil);
                     series[8].Add(informe.Grupos[Impacto.Quintiles + 3].VariacionConsumoPorMil);
                     series[9].Add(informe.Grupos[0].VariacionIngresoPorMil);
+                    series[10].Add(informe.Agregados[11].VariacionPorMil);
+                    series[11].Add(Impacto.VariacionPorMil(informe.GiniBasePorMil, informe.GiniAltPorMil));
                 }
                 Console.WriteLine();
                 if (parametro != null) Console.WriteLine("  " + parametro + " = " + valor.ToString(Chile));

@@ -221,4 +221,55 @@ namespace MuadDib.Motor.Paquetes
             });
         }
     }
+
+    /// <summary>
+    /// Reajuste anual: cada 1 de enero los sueldos, el nivel de sueldos que ofrece cada
+    /// empresa y el ingreso mínimo suben según la inflación de los últimos doce meses.
+    /// Es conducta y política, no una regla del Código del Trabajo: la ley no obliga a
+    /// reajustar los sueldos del sector privado, y el ingreso mínimo se fija por ley cada vez.
+    /// La productividad no cambia con el reajuste.
+    /// </summary>
+    public sealed class PaqueteReajusteAnual : PaqueteReglas
+    {
+        public override string Id => "conducta.reajuste-anual";
+        public override Capa Capa => Capa.Conducta;
+        public override string Fuente => "modelo";
+        public override string[] Lee => new[] { "meses.indicePrecios", "contratos", "reajusteSueldosPorCien", "reajusteIngresoMinimoPorCien" };
+        public override string[] Produce => new[] { "contratos.sueldo", "empresas.nivelSueldo", "ingresoMinimo" };
+
+        public override void Ejecutar(EstadoMundo estado)
+        {
+            Fecha hoy = estado.Fecha;
+            if (estado.Tick == 0 || hoy.Mes != 1 || hoy.Dia != 1) return;
+            Sociedad s = estado.Sociedad;
+            ParametrosEscenario p = estado.Escenario.Parametros;
+            IReadOnlyList<EstadisticasMes> meses = s.Meses;
+            if (meses.Count == 0) return;
+            long ahora = meses[meses.Count - 1].IndicePrecios;
+            long antes = meses.Count > 12 ? meses[meses.Count - 13].IndicePrecios : 1000;
+            long inflacionPorMil = (ahora - antes) * 1000 / antes;
+            if (inflacionPorMil <= 0) return; // los sueldos no bajan
+            estado.Registro.Registrar(TiposEvento.ReajusteAnual, "", inflacionPorMil);
+
+            long sueldosPorCienMil = inflacionPorMil * p.ReajusteSueldosPorCien; // tanto por cien mil
+            if (sueldosPorCienMil > 0)
+            {
+                for (int i = 0; i < s.ListaHabitantes.Count; i++)
+                {
+                    Contrato c = s.ContratoDe(s.ListaHabitantes[i]);
+                    if (c == null) continue;
+                    c.SueldoBase += c.SueldoBase * sueldosPorCienMil / 100000;
+                    s.Anotar(c.HabitanteId, estado.Tick, TipoHito.SueldoReajustado, c.Id, c.SueldoBase);
+                }
+                for (int e = 0; e < s.ListaEmpresas.Count; e++)
+                    s.ListaEmpresas[e].NivelSueldo += s.ListaEmpresas[e].NivelSueldo * sueldosPorCienMil / 100000;
+            }
+            long minimo = p.IngresoMinimo + p.IngresoMinimo * inflacionPorMil * p.ReajusteIngresoMinimoPorCien / 100000;
+            if (minimo != p.IngresoMinimo)
+            {
+                p.IngresoMinimo = minimo;
+                estado.Registro.Registrar(TiposEvento.IngresoMinimo, "reajuste", minimo);
+            }
+        }
+    }
 }

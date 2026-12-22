@@ -221,6 +221,8 @@ namespace MuadDib.Motor.Dominio
         JornadaAdecuada,
         /// <summary>A = contrato, B = sueldo nuevo.</summary>
         SueldoAdecuado,
+        /// <summary>A = contrato, B = sueldo nuevo, por el reajuste anual.</summary>
+        SueldoReajustado,
         /// <summary>A = contrato, B = clave de la nueva fecha de término.</summary>
         ContratoRenovado,
         /// <summary>A = contrato.</summary>

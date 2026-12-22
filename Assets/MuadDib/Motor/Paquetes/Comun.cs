@@ -21,6 +21,9 @@ namespace MuadDib.Motor.Paquetes
         public const string FiniquitoEmitido = "finiquito.emitido";
         public const string FiniquitoOtorgado = "finiquito.otorgado";
         public const string FeriadoConcedido = "feriado.concedido";
+        public const string IngresoMinimo = "trabajo.ingreso_minimo";
+        public const string TopeIndemnizacion = "trabajo.tope_anios_indemnizacion";
+        public const string ReajusteAnual = "economia.reajuste_anual";
         public const string PrecioCambiado = "empresa.precio";
         public const string PlantaCambiada = "empresa.planta_objetivo";
         public const string Hallazgo = "auditoria.hallazgo";

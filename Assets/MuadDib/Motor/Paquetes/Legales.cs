@@ -59,6 +59,99 @@ namespace MuadDib.Motor.Paquetes
     }
 
     /// <summary>
+    /// Reforma hipotética: ingreso mínimo mensual de un monto dado desde una fecha. Los
+    /// sueldos que queden bajo el mínimo se adecuan en la liquidación siguiente (art. 44).
+    /// </summary>
+    public sealed class PaqueteIngresoMinimoHipotetico : PaqueteReglas
+    {
+        private readonly Fecha _desde;
+        private readonly long _monto;
+
+        public PaqueteIngresoMinimoHipotetico(Fecha desde, long monto)
+        {
+            _desde = desde;
+            _monto = monto;
+        }
+
+        public override string Id => "cl.trabajo.ingreso-minimo";
+        public override string Version => "hipotesis-" + _monto;
+        public override Capa Capa => Capa.Legal;
+        public override Vigencia Vigencia => new Vigencia(_desde);
+        public override string Fuente => "hipótesis de escenario (sin respaldo en Lean)";
+        public override string[] Lee => new[] { "fecha" };
+        public override string[] Produce => new[] { "ingresoMinimo" };
+
+        public override void Ejecutar(EstadoMundo estado)
+        {
+            ParametrosEscenario p = estado.Escenario.Parametros;
+            if (estado.Fecha != _desde || p.IngresoMinimo >= _monto) return;
+            p.IngresoMinimo = _monto;
+            estado.Registro.Registrar(TiposEvento.IngresoMinimo, "reforma", _monto);
+        }
+    }
+
+    /// <summary>
+    /// Reforma hipotética: la indemnización por años de servicio deja de tener el máximo
+    /// de 330 días de remuneración (11 años) desde una fecha. El tope de 90 UF se mantiene.
+    /// </summary>
+    public sealed class PaqueteIndemnizacionSinTopeDeAnios : PaqueteReglas
+    {
+        private readonly Fecha _desde;
+
+        public PaqueteIndemnizacionSinTopeDeAnios(Fecha desde)
+        {
+            _desde = desde;
+        }
+
+        public override string Id => "cl.trabajo.indemnizacion-tope-anios";
+        public override string Version => "hipotesis-sin-tope";
+        public override Capa Capa => Capa.Legal;
+        public override Vigencia Vigencia => new Vigencia(_desde);
+        public override string Fuente => "hipótesis de escenario (sin respaldo en Lean); la regla vigente es LeyesChile/Trabajo/Despido.lean";
+        public override string[] Lee => new[] { "fecha" };
+        public override string[] Produce => new[] { "topeAniosIndemnizacion" };
+
+        public override void Ejecutar(EstadoMundo estado)
+        {
+            ParametrosEscenario p = estado.Escenario.Parametros;
+            if (estado.Fecha != _desde) return;
+            p.TopeAniosIndemnizacion = 0;
+            estado.Registro.Registrar(TiposEvento.TopeIndemnizacion, "reforma", 0);
+        }
+    }
+
+    /// <summary>
+    /// La UF y la UTM siguen al índice de precios, como ocurre con las unidades reajustables
+    /// reales. Sin esto, la inflación achicaría el tope de 90 UF y los tramos del impuesto.
+    /// No está formalizado en Lean: es un supuesto del modelo.
+    /// </summary>
+    public sealed class PaqueteUnidadesReajustables : PaqueteReglas
+    {
+        private long _ufInicial, _utmInicial;
+
+        public override string Id => "cl.unidades-reajustables";
+        public override Capa Capa => Capa.Legal;
+        public override string Fuente => "supuesto del modelo: UF y UTM reajustadas por el índice de precios (sin respaldo en Lean)";
+        public override string[] Lee => new[] { "meses.indicePrecios" };
+        public override string[] Produce => new[] { "valorUF", "valorUTM" };
+
+        public override void Ejecutar(EstadoMundo estado)
+        {
+            ParametrosEscenario p = estado.Escenario.Parametros;
+            if (estado.Tick == 0)
+            {
+                _ufInicial = p.ValorUF;
+                _utmInicial = p.ValorUTM;
+            }
+            IReadOnlyList<EstadisticasMes> meses = estado.Sociedad.Meses;
+            if (!estado.Fecha.EsPrimerDiaDelMes || meses.Count == 0 || _ufInicial == 0) return;
+            long indice = meses[meses.Count - 1].IndicePrecios;
+            p.ValorUF = _ufInicial * indice / 1000;
+            p.ValorUTM = _utmInicial * indice / 1000;
+        }
+    }
+
+    /// <summary>
     /// Liquidación mensual, el último día de cada mes: adecua los contratos a la
     /// jornada máxima y al ingreso mínimo vigentes, calcula horas extra con recargo,
     /// gratificación del art. 50 e impuesto único, y deja los pagos como obligaciones.
@@ -176,7 +269,9 @@ namespace MuadDib.Motor.Paquetes
                 var despido = new HechosDespido(
                     t.Causal, c.FechaInicio.MesesCompletosHasta(hoy.SumarDias(1)), c.SueldoBase, p.ValorUF,
                     c.FechaInicio, 0, t.ConAvisoPrevio, t.DeclaradoInjustificado, t.SinMotivoPlausible);
-                long ias = Despido.ProcedeIAS(despido) ? Despido.IasQueCorresponde(despido) : 0;
+                // Nunca menos que la ley vigente; más, si el escenario sube o elimina el tope de años.
+                long ias = Despido.ProcedeIAS(despido)
+                    ? System.Math.Max(Despido.IasQueCorresponde(despido), Despido.IasConTopeDeAnios(despido, p.TopeAniosIndemnizacion)) : 0;
                 long aviso = Despido.SustitutivaAviso(despido);
                 long recargo = Despido.Recargo(p.LecturaRecargo, despido);
 

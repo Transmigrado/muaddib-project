@@ -140,6 +140,19 @@ namespace MuadDib.Motor.Legal
             return checked(BaseCalculo(d) * (SinTopeOnceAnios(d) ? anios : TopeN(11, anios)));
         }
 
+        /// <summary>
+        /// Variante para escenarios de reforma: la indemnización legal con otro máximo de
+        /// años (0 = sin máximo). NO está en leyes-chile-lean; con un tope de 11 coincide
+        /// con <see cref="IasLegal"/>, que es la regla vigente.
+        /// </summary>
+        public static long IasConTopeDeAnios(in HechosDespido d, long topeAnios)
+        {
+            Nat.Exigir(topeAnios, nameof(topeAnios));
+            if (d.MesesServicio < 12) return 0;
+            long anios = AniosComputables(d.MesesServicio);
+            return checked(BaseCalculo(d) * (SinTopeOnceAnios(d) || topeAnios == 0 ? anios : TopeN(topeAnios, anios)));
+        }
+
         /// <summary>La pactada si es superior a la legal (art. 163 inc. 1). Lean: <c>iasQueCorresponde</c>.</summary>
         public static long IasQueCorresponde(in HechosDespido d)
         {

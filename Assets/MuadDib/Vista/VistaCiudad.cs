@@ -37,7 +37,8 @@ namespace MuadDib.Vista
 
         private static readonly CultureInfo Formato = CultureInfo.InvariantCulture;
         private static readonly ulong DominioRutina = DominioAzar.De("vista.rutina");
-        private static readonly string[] NombresEscenario = { "Base", "Jornada 36 h" };
+        private static readonly string[] NombresEscenario = { "Ley vigente", "Con la reforma" };
+        private static readonly string[] TitulosReforma = CrearTitulosReforma();
         private static readonly string[] NombresMapa = { "Plaza Ñuñoa (OSM)", "Damero" };
         private static readonly string[] DiasSemana = { "lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo" };
 
@@ -60,6 +61,8 @@ namespace MuadDib.Vista
         private Simulacion _sim;
         private int _escenario;
         private int _mapaElegido;
+        /// <summary>Reforma que se muestra o contra la que se compara: índice en <see cref="CatalogoEscenarios.Nombres"/> (desde 1).</summary>
+        private int _reforma = 1;
         /// <summary>El otro escenario, con la misma semilla y avanzando a la par: contra él se mide el impacto.</summary>
         private Simulacion _gemela;
         private InformeImpacto _impacto;
@@ -141,9 +144,10 @@ namespace MuadDib.Vista
         {
             if (_raiz != null) Destroy(_raiz.gameObject);
             Plano plano = _mapaElegido == 0 ? _plano : null;
-            _sim = Corrida.Crear(_escenario == 0 ? CatalogoEscenarios.Chile2028(plano) : CatalogoEscenarios.Chile2028Jornada36(plano), _semilla);
+            string reforma = CatalogoEscenarios.Nombres[_reforma];
+            _sim = Corrida.Crear(CatalogoEscenarios.PorNombre(_escenario == 0 ? CatalogoEscenarios.Base : reforma, plano), _semilla);
             // La gemela no necesita el plano: la historia económica no depende del mapa.
-            _gemela = Corrida.Crear(_escenario == 0 ? CatalogoEscenarios.Chile2028Jornada36() : CatalogoEscenarios.Chile2028(), _semilla);
+            _gemela = Corrida.Crear(CatalogoEscenarios.PorNombre(_escenario == 0 ? reforma : CatalogoEscenarios.Base), _semilla);
             _eventosLeidos = _sim.Estado.Registro.Cantidad;
             _novedades.Clear();
             _habitanteElegido = -1;
@@ -676,6 +680,7 @@ namespace MuadDib.Vista
             _segundosPorDia = GUILayout.HorizontalSlider(_segundosPorDia, 0.3f, 30f);
             GUILayout.EndHorizontal();
 
+            int reformaElegida = GUILayout.SelectionGrid(_reforma - 1, TitulosReforma, 1) + 1;
             int elegido = GUILayout.Toolbar(_escenario, NombresEscenario);
             int mapaElegido = _plano != null ? GUILayout.Toolbar(_mapaElegido, NombresMapa) : 1;
             GUILayout.BeginHorizontal();
@@ -684,9 +689,10 @@ namespace MuadDib.Vista
             bool reiniciar = GUILayout.Button("Reiniciar");
             if (GUILayout.Button("Comparar")) AbrirComparacion();
             GUILayout.EndHorizontal();
-            if (elegido != _escenario || mapaElegido != _mapaElegido || reiniciar)
+            if (elegido != _escenario || reformaElegida != _reforma || mapaElegido != _mapaElegido || reiniciar)
             {
                 _escenario = elegido;
+                _reforma = reformaElegida;
                 _mapaElegido = mapaElegido;
                 if (ulong.TryParse(_semillaTexto, NumberStyles.None, Formato, out ulong nueva)) _semilla = nueva;
                 _semillaTexto = _semilla.ToString(Formato);
@@ -718,10 +724,10 @@ namespace MuadDib.Vista
             }
             if (_impacto != null)
             {
-                GUILayout.Label("Impacto de las 36 horas, hasta hoy", _subtitulo);
+                GUILayout.Label("Impacto hasta hoy: " + TitulosReforma[_reforma - 1], _subtitulo);
                 GrupoImpacto todos = _impacto.Grupos[0];
                 if (todos.Ganan + todos.Pierden + todos.TrabajanMenos == 0)
-                    GUILayout.Label("Todavía ninguno: los dos escenarios son idénticos hasta que rige la reforma (julio de 2028).", _pequeno);
+                    GUILayout.Label("Todavía ninguno: los dos escenarios son idénticos hasta que la reforma rige (julio de 2028) y empieza a notarse.", _pequeno);
                 else
                     GUILayout.Label("Precios " + PorCiento(_impacto.Agregados[0].VariacionPorMil) + " · producción " +
                                     PorCiento(_impacto.Agregados[1].VariacionPorMil) + " · horas trabajadas " + PorCiento(todos.VariacionHorasPorMil) +
@@ -968,7 +974,7 @@ namespace MuadDib.Vista
                 var aqui = new IndicadoresPersona(e, h);
                 var alla = new IndicadoresPersona(_gemela.Estado, gemelo);
                 IndicadoresPersona sin = aquiReforma ? alla : aqui, con = aquiReforma ? aqui : alla;
-                _enlaces.Add(new Enlace { Texto = "Con las 36 horas frente a sin ellas", Tipo = -1 });
+                _enlaces.Add(new Enlace { Texto = "Con la reforma frente a la ley vigente", Tipo = -1 });
                 _enlaces.Add(new Enlace
                 {
                     Texto = "Consumo real: " + Miles(con.ConsumoReal) + " frente a " + Miles(sin.ConsumoReal) + " unidades (" +
@@ -1043,6 +1049,13 @@ namespace MuadDib.Vista
                 }
                 else _detalle = "Plaza";
             }
+        }
+
+        private static string[] CrearTitulosReforma()
+        {
+            var titulos = new string[CatalogoEscenarios.Nombres.Length - 1];
+            for (int i = 0; i < titulos.Length; i++) titulos[i] = CatalogoEscenarios.Titulo(CatalogoEscenarios.Nombres[i + 1]);
+            return titulos;
         }
 
         private static string Miles(long cantidad) => cantidad.ToString("N0", Formato).Replace(',', '.');

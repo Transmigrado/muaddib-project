@@ -88,7 +88,7 @@ namespace MuadDib.Motor.Paquetes
                 long precio = e.Precio;
                 if (precio < piso) precio += piso - precio < paso ? piso - precio : paso;
                 else if (faltoMercaderia) precio += paso;
-                else if (e.Inventario * 2 > tendencia * 3 && precio - paso >= piso) precio -= paso;
+                else if (e.Inventario * 4 > tendencia * 5 && precio - paso >= piso) precio -= paso;
                 if (precio != e.Precio)
                 {
                     e.Precio = precio;
@@ -96,8 +96,8 @@ namespace MuadDib.Motor.Paquetes
                 }
 
                 int planta = e.PlantaObjetivo;
-                if (faltoMercaderia && e.Inventario * 4 < tendencia && planta <= dotacion[i]) planta = dotacion[i] + 1;
-                else if (e.Inventario > tendencia * 2 && dotacion[i] > 1 && planta >= dotacion[i]) planta = dotacion[i] - 1;
+                if (faltoMercaderia && e.Inventario * 2 < tendencia && planta <= dotacion[i]) planta = dotacion[i] + 1;
+                else if (e.Inventario > tendencia * 3 && dotacion[i] > 1 && planta >= dotacion[i]) planta = dotacion[i] - 1;
                 if (planta != e.PlantaObjetivo)
                 {
                     e.PlantaObjetivo = planta;

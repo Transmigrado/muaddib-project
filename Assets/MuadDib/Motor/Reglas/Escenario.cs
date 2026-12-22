@@ -25,6 +25,12 @@ namespace MuadDib.Motor.Reglas
         /// <summary>Lectura de la base del recargo del art. 168.</summary>
         public LecturaRecargo LecturaRecargo = LecturaRecargo.SobreLaQueCorresponda;
 
+        /// <summary>
+        /// Máximo de años que paga la indemnización por años de servicio. La ley fija 11
+        /// (330 días, art. 163); otro valor es una reforma hipotética, y 0 significa sin tope.
+        /// </summary>
+        public long TopeAniosIndemnizacion = 11;
+
         /// <summary>Meses de servicio que hay que superar para tener feriado ("más de un año": 12 u 11 según la lectura).</summary>
         public long UmbralMesesFeriado = 12;
 
@@ -52,6 +58,10 @@ namespace MuadDib.Motor.Reglas
         public long MaxHorasExtraPorDemanda = 20;
         /// <summary>Parte de la caja sobrante que el dueño retira cada mes.</summary>
         public long RetiroDeExcedentePorCien = 50;
+        /// <summary>Parte de la inflación de los últimos doce meses que se traspasa a los sueldos cada enero.</summary>
+        public long ReajusteSueldosPorCien = 100;
+        /// <summary>Parte de esa inflación en que se reajusta el ingreso mínimo cada enero.</summary>
+        public long ReajusteIngresoMinimoPorCien = 100;
         /// <summary>Empresas entre las que cada comprador elige la más barata.</summary>
         public int CandidatosDeCompra = 2;
         /// <summary>Prestación mensual a quien no tiene contrato, como parte del ingreso mínimo.</summary>
@@ -83,7 +93,8 @@ namespace MuadDib.Motor.Reglas
         public static readonly string[] Intervenibles =
         {
             "ConsumoSemanalPorMil", "ProbDespidoNecesidadesPorMil", "ProbRenunciaPorMil",
-            "ProbHorasExtraPorMil", "ProbHorasExtraSinRecargoPorMil", "IngresoMinimo", "RecuperacionProductividadPorCien"
+            "ProbHorasExtraPorMil", "ProbHorasExtraSinRecargoPorMil", "IngresoMinimo", "RecuperacionProductividadPorCien",
+            "ReajusteSueldosPorCien"
         };
 
         public long Leer(string nombre)
@@ -97,6 +108,7 @@ namespace MuadDib.Motor.Reglas
                 case "ProbHorasExtraSinRecargoPorMil": return ProbHorasExtraSinRecargoPorMil;
                 case "IngresoMinimo": return IngresoMinimo;
                 case "RecuperacionProductividadPorCien": return RecuperacionProductividadPorCien;
+                case "ReajusteSueldosPorCien": return ReajusteSueldosPorCien;
                 default: throw new ArgumentException("Parámetro no intervenible: " + nombre);
             }
         }
@@ -117,6 +129,10 @@ namespace MuadDib.Motor.Reglas
                 case "RecuperacionProductividadPorCien":
                     if (valor > 100) throw new ArgumentOutOfRangeException(nameof(valor), "Máximo 100 por cien.");
                     RecuperacionProductividadPorCien = valor;
+                    break;
+                case "ReajusteSueldosPorCien":
+                    if (valor > 100) throw new ArgumentOutOfRangeException(nameof(valor), "Máximo 100 por cien.");
+                    ReajusteSueldosPorCien = valor;
                     break;
                 default: throw new ArgumentException("Parámetro no intervenible: " + nombre);
             }
