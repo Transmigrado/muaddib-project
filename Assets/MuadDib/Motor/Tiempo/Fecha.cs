@@ -61,6 +61,25 @@ namespace MuadDib.Motor.Tiempo
 
         public Fecha SumarDias(int dias) => DesdeDiaAbsoluto(DiaAbsoluto + dias);
 
+        /// <summary>Suma meses calendario; si el día no existe en el mes de destino, usa su último día.</summary>
+        public Fecha SumarMeses(int meses)
+        {
+            int total = Anio * 12 + (Mes - 1) + meses;
+            int anio = total / 12;
+            int mes = total % 12 + 1;
+            return new Fecha(anio, mes, Math.Min(Dia, DiasDelMes(anio, mes)));
+        }
+
+        /// <summary>Meses completos transcurridos desde esta fecha hasta <paramref name="hasta"/> (0 si es anterior).</summary>
+        public int MesesCompletosHasta(Fecha hasta)
+        {
+            int meses = (hasta.Anio - Anio) * 12 + (hasta.Mes - Mes);
+            if (hasta.Dia < Dia) meses--;
+            return meses < 0 ? 0 : meses;
+        }
+
+        public Fecha PrimerDiaDelMes => new Fecha(Anio, Mes, 1);
+
         public bool EsPrimerDiaDelMes => Dia == 1;
 
         public bool EsUltimoDiaDelMes => Dia == DiasDelMes(Anio, Mes);

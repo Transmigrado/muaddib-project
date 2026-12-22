@@ -2,7 +2,9 @@ using System;
 using System.Collections.Generic;
 using MuadDib.Motor.Azar;
 using MuadDib.Motor.Dinero;
+using MuadDib.Motor.Dominio;
 using MuadDib.Motor.Eventos;
+using MuadDib.Motor.Reglas;
 using MuadDib.Motor.Tiempo;
 
 namespace MuadDib.Motor.Nucleo
@@ -20,6 +22,7 @@ namespace MuadDib.Motor.Nucleo
             Azar = new FuenteAzar(semilla);
             Registro = new RegistroEventos();
             Libro = new LibroMayor(Registro);
+            Sociedad = new Sociedad();
         }
 
         public Fecha FechaInicio { get; }
@@ -33,6 +36,10 @@ namespace MuadDib.Motor.Nucleo
         public FuenteAzar Azar { get; }
         public RegistroEventos Registro { get; }
         public LibroMayor Libro { get; }
+        public Sociedad Sociedad { get; }
+
+        /// <summary>Escenario que rige la corrida (null en corridas que solo usan el núcleo).</summary>
+        public Escenario Escenario { get; internal set; }
 
         /// <summary>Huella del estado actual, para comparar dos corridas en un mismo tick.</summary>
         public ulong Huella()
@@ -42,6 +49,7 @@ namespace MuadDib.Motor.Nucleo
             h.Agregar((long)Tick);
             h.Agregar(unchecked((long)Azar.Semilla));
             Libro.AgregarA(ref h);
+            Sociedad.AgregarA(ref h);
             return h.Valor;
         }
     }
@@ -63,6 +71,7 @@ namespace MuadDib.Motor.Nucleo
     public sealed class Simulacion
     {
         public const string EventoInicio = "simulacion.inicio";
+        public const string EventoIntervencion = "simulacion.intervencion";
 
         private readonly List<ISistema> _sistemas;
 
@@ -84,10 +93,28 @@ namespace MuadDib.Motor.Nucleo
         public void Avanzar()
         {
             Estado.Registro.TickActual = Estado.Tick;
-            for (int i = 0; i < _sistemas.Count; i++) _sistemas[i].Ejecutar(Estado);
+            Fecha hoy = Estado.Fecha;
+            for (int i = 0; i < _sistemas.Count; i++)
+            {
+                // Un paquete de reglas solo se aplica mientras rige.
+                if (_sistemas[i] is PaqueteReglas paquete && !paquete.Vigencia.Rige(hoy)) continue;
+                _sistemas[i].Ejecutar(Estado);
+            }
             Estado.Libro.VerificarConservacion();
             Estado.Tick++;
             Estado.Registro.TickActual = Estado.Tick;
+        }
+
+        /// <summary>
+        /// Cambia un parámetro del escenario desde fuera (la interfaz, un experimento).
+        /// Queda en el registro: repetir la corrida exige repetir las mismas intervenciones
+        /// en los mismos ticks.
+        /// </summary>
+        public void Intervenir(string parametro, long valor)
+        {
+            if (Estado.Escenario == null) throw new InvalidOperationException("La corrida no tiene escenario.");
+            Estado.Escenario.Parametros.Fijar(parametro, valor);
+            Estado.Registro.Registrar(EventoIntervencion, parametro, valor);
         }
 
         public void Avanzar(int dias)

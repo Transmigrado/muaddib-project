@@ -96,8 +96,8 @@ namespace MuadDib.Motor.Tests
         public void DominioEsEstableEntreProcesos()
         {
             // FNV-1a de 64 bits de "a": valor publicado del algoritmo.
-            Assert.AreEqual(0xaf63dc4c8601ec8cUL, Dominio.De("a"));
-            Assert.AreNotEqual(Dominio.De("despidos"), Dominio.De("contrataciones"));
+            Assert.AreEqual(0xaf63dc4c8601ec8cUL, DominioAzar.De("a"));
+            Assert.AreNotEqual(DominioAzar.De("despidos"), DominioAzar.De("contrataciones"));
         }
     }
 
@@ -242,7 +242,7 @@ namespace MuadDib.Motor.Tests
         /// <summary>Sistema de prueba: cada día, algunas cuentas pagan un monto al azar a otra.</summary>
         private sealed class PagosAlAzar : ISistema
         {
-            private static readonly ulong DominioPagos = Dominio.De("pruebas.pagos");
+            private static readonly ulong DominioPagos = DominioAzar.De("pruebas.pagos");
 
             public string Nombre => "pruebas.pagos";
 

@@ -23,7 +23,7 @@ namespace MuadDib.Motor.Azar
 
         /// <summary>
         /// Flujo independiente para una decisión. <paramref name="dominio"/> identifica
-        /// al modelo que pide azar (ver <see cref="Dominio.De"/>), <paramref name="entidad"/>
+        /// al modelo que pide azar (ver <see cref="DominioAzar.De"/>), <paramref name="entidad"/>
         /// al sujeto (habitante, empresa) y <paramref name="tick"/> al día.
         /// </summary>
         public Pcg32 Flujo(ulong dominio, ulong entidad, ulong tick)
@@ -49,7 +49,7 @@ namespace MuadDib.Motor.Azar
     }
 
     /// <summary>Identificadores estables de dominio de azar.</summary>
-    public static class Dominio
+    public static class DominioAzar
     {
         /// <summary>
         /// Hash FNV-1a de 64 bits del nombre. No se usa string.GetHashCode porque

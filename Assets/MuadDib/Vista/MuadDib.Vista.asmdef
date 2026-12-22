@@ -1,0 +1,16 @@
+{
+    "name": "MuadDib.Vista",
+    "rootNamespace": "MuadDib.Vista",
+    "references": [
+        "MuadDib.Motor"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}
